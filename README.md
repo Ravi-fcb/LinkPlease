@@ -1,215 +1,1008 @@
-# LinkPlease 🔗
+# LinkPlease 🚀
 
-LinkPlease is a full-stack web application built using the **MERN stack** — MongoDB, Express.js, React, and Node.js.
+**LinkPlease** is an Instagram comment-to-DM automation system that automatically detects keywords in Instagram comments and sends a configured direct message to the commenter.
 
-The application provides a web interface backed by an Express/Node.js API and MongoDB database.
+The project is designed around reliability: webhook signature verification, event deduplication, MongoDB-backed job queues, idempotent DM sending, retry handling, rate limiting, delivery verification, and protection against out-of-order comment deletion events.
 
-## 🚀 Tech Stack
+---
 
-- **Frontend:** React + Vite
-- **Backend:** Node.js + Express.js
-- **Database:** MongoDB
-- **Language:** JavaScript
-- **Package Manager:** npm
+## ✨ Features
+
+* 🔑 **Webhook signature verification** using HMAC-SHA256
+* 💬 **Comment-to-DM automation**
+* 🔍 **Case-insensitive keyword matching**
+* 🛡️ **Duplicate webhook protection**
+* 🚫 **Duplicate DM prevention**
+* ⚡ **MongoDB-backed DM job queue**
+* 🔄 **Automatic retries with exponential backoff**
+* ⏱️ **10 requests / 60 seconds rate limiting by default**
+* 📦 **Idempotent DM requests**
+* ✅ **Delivery status verification**
+* 🗑️ **Handles deleted comments and out-of-order webhooks**
+* 📊 **Real-time statistics dashboard**
+* 🧪 **Built-in load testing with PseudoGram simulation**
+* 📡 **Live webhook and DM activity feed**
+* ❤️ **MongoDB health monitoring**
+* 🎨 **Modern React dashboard**
+* 🏗️ **Production build served directly by Express**
+
+---
+
+## 🛠️ Tech Stack
+
+### Frontend
+
+* React 19
+* Vite
+* JavaScript
+* CSS
+* Oxlint
+
+### Backend
+
+* Node.js
+* Express.js
+* Axios
+* CORS
+* dotenv
+
+### Database
+
+* MongoDB
+* Mongoose
+
+### External Platform
+
+* PseudoGram API
+* PseudoGram webhook system
+* PseudoGram DM delivery/status API
+
+---
+
+## 🏗️ System Architecture
+
+```text
+                    ┌─────────────────────┐
+                    │     PseudoGram      │
+                    │   Mock Instagram    │
+                    └──────────┬──────────┘
+                               │
+                               │ Webhook
+                               ▼
+                    ┌─────────────────────┐
+                    │   Express Server    │
+                    │                     │
+                    │ HMAC Verification  │
+                    │ Event Deduplication│
+                    │ Keyword Matching   │
+                    └──────────┬──────────┘
+                               │
+                               ▼
+                    ┌─────────────────────┐
+                    │      MongoDB        │
+                    │                     │
+                    │ Rules               │
+                    │ Webhook Events      │
+                    │ Processing Logs     │
+                    │ DM Jobs             │
+                    │ Deleted Comments    │
+                    └──────────┬──────────┘
+                               │
+                               │ Queued Jobs
+                               ▼
+                    ┌─────────────────────┐
+                    │  Background Worker  │
+                    │                     │
+                    │ Rate Limiting       │
+                    │ Retries             │
+                    │ Idempotency         │
+                    │ Delivery Checking  │
+                    └──────────┬──────────┘
+                               │
+                               │ DM API
+                               ▼
+                    ┌─────────────────────┐
+                    │     PseudoGram      │
+                    │     DM Service      │
+                    └─────────────────────┘
+
+                               ▲
+                               │
+                    ┌──────────┴──────────┐
+                    │    React Dashboard  │
+                    │                     │
+                    │ Rules               │
+                    │ Statistics          │
+                    │ Load Testing        │
+                    │ Activity Feed       │
+                    └─────────────────────┘
+```
+
+---
 
 ## 📁 Project Structure
 
 ```text
-LinkPlease/
-├── frontend/          # React + Vite frontend
-│   ├── src/
+linkplease-project/
+│
+├── backend/
 │   ├── public/
+│   │   ├── assets/
+│   │   ├── favicon.svg
+│   │   ├── icons.svg
+│   │   └── index.html
+│   │
+│   ├── config.js
+│   ├── db.js
+│   ├── server.js
+│   ├── worker.js
 │   ├── package.json
-│   └── ...
+│   ├── package-lock.json
+│   └── .gitignore
 │
-├── backend/           # Node.js + Express backend
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   │   ├── assets/
+│   │   ├── App.jsx
+│   │   ├── App.css
+│   │   ├── index.css
+│   │   └── main.jsx
+│   │
+│   ├── index.html
 │   ├── package.json
-│   └── ...
+│   ├── package-lock.json
+│   └── vite.config.js
 │
-├── run.sh             # Startup helper
-├── FAILURES.md        # Known issues / troubleshooting notes
-└── README.md
+├── run.sh
+├── .gitignore
+└── FAILURES.md
+```
 
-🛠️ Prerequisites
+---
 
-Before running the project, make sure you have the following installed:
+## 🔄 How It Works
 
-Node.js
-npm
-MongoDB
-Git
-Visual Studio Code (recommended)
+### 1. Create an Automation Rule
 
-Check your Node.js and npm versions:
+A user creates a rule containing:
 
-node -v
-npm -v
-💻 Running the Project Locally
-1. Clone the Repository
-git clone https://github.com/Ravi-fcb/LinkPlease.git
+```text
+Keyword: PRICE
 
-Move into the project directory:
+DM Message:
+Thanks for your interest! Here is our price list.
+```
 
-cd LinkPlease
-2. Install Frontend Dependencies
+The rule is stored in MongoDB.
 
-Navigate to the frontend directory:
+---
 
-cd frontend
+### 2. Instagram Comment Event
 
-Install dependencies:
+PseudoGram sends a `comment.created` webhook to:
 
-npm install
+```text
+POST /webhook
+```
 
-Start the frontend development server:
+The server first verifies the HMAC signature.
 
-npm run dev
+---
 
-The frontend will normally be available at:
+### 3. Event Deduplication
 
-http://localhost:5173
-3. Start the Backend
+Every webhook contains an `event_id`.
 
-Open a new terminal in VS Code.
+The application stores this ID in MongoDB and ignores the event if it has already been processed.
 
-From the project root, navigate to the backend:
+This prevents the same webhook from being processed multiple times.
 
-cd backend
+---
 
-Install backend dependencies:
+### 4. Keyword Matching
 
-npm install
+The comment text is compared against all active rules.
 
-Start the backend:
+Matching is:
 
-npm start
+* Case-insensitive
+* Performed anywhere within the comment
 
-The backend runs on:
+For example:
 
-http://localhost:8000
-🗄️ MongoDB Setup
+```text
+"Can you send me the PRICE?"
+```
 
-LinkPlease uses MongoDB as its database.
+matches:
 
-The expected local MongoDB connection is:
+```text
+PRICE
+```
 
-mongodb://localhost:27017/linkplease
+---
 
-Make sure MongoDB is running before starting the backend.
+### 5. Duplicate DM Protection
 
-macOS + Homebrew
+The `DMJob` collection has a compound unique index:
 
-If MongoDB was installed using Homebrew, start it with:
+```text
+(userId, ruleId)
+```
 
-brew services start mongodb-community
+This guarantees that the same user cannot receive multiple DMs for the same automation rule.
 
-Check the MongoDB service:
+---
 
-brew services list
-▶️ Running Frontend and Backend Together
+### 6. Job Queue
 
-You normally need two terminals running at the same time.
+A matching comment creates a DM job:
 
-Terminal 1 — Frontend
-cd frontend
-npm run dev
-Terminal 2 — Backend
-cd backend
-npm start
+```text
+queued
+   │
+   ▼
+sent_pending_verification
+   │
+   ▼
+delivered
+```
 
-Then open the application in your browser:
+If something fails, the job can be retried.
 
-http://localhost:5173
-🔌 Application Ports
-Service	Port	URL
-Frontend	5173	http://localhost:5173
-Backend	8000	http://localhost:8000
-MongoDB	27017	mongodb://localhost:27017
-🔐 Environment Variables
+---
 
-Do not commit API keys, passwords, database credentials, or other sensitive information to GitHub.
+### 7. Rate Limiting
 
-If environment variables are required, create a .env file inside the appropriate directory.
+The worker uses a rolling-window rate limiter.
+
+Default:
+
+```text
+10 requests / 60 seconds
+```
+
+This prevents the application from exceeding the platform's sending limit.
+
+---
+
+### 8. Retry Handling
+
+Transient failures use exponential backoff.
+
+The retry delays follow:
+
+```text
+2s
+4s
+8s
+16s
+32s
+```
+
+The maximum number of retries is:
+
+```text
+5
+```
+
+After the maximum number of attempts, the job becomes:
+
+```text
+failed
+```
+
+---
+
+### 9. Idempotent Sending
+
+Every DM send uses an idempotency key.
+
+This protects against a situation where:
+
+1. The platform accepts a DM.
+2. The response is lost.
+3. LinkPlease retries the request.
+4. The platform recognizes the same idempotency key.
+5. A duplicate DM is avoided.
+
+---
+
+### 10. Delivery Verification
+
+A successfully accepted DM is initially marked:
+
+```text
+sent_pending_verification
+```
+
+The worker periodically checks the PseudoGram status API.
+
+Only after the platform reports:
+
+```text
+delivered
+```
+
+is the job counted as successfully delivered.
+
+---
+
+## 🗑️ Deleted Comment Handling
+
+The application handles both normal and out-of-order events.
+
+### Comment deleted before DM is sent
+
+```text
+comment.created
+       ↓
+DM queued
+       ↓
+comment.deleted
+       ↓
+DM cancelled
+```
+
+### Comment deleted before `comment.created` arrives
+
+The deletion is stored in MongoDB.
+
+When the later `comment.created` event arrives, LinkPlease detects the previous deletion and prevents the DM from being queued.
+
+### Comment deleted after DM delivery
+
+If the DM has already been delivered, the application records:
+
+```text
+deleted_after_send
+```
+
+The already-delivered DM cannot be retracted.
+
+---
+
+## 📊 Dashboard
+
+The React dashboard provides:
+
+### Statistics
+
+* Delivered DMs
+* Queued DMs
+* Deduplicated DMs
+* Failed DMs
+
+### Automation Rules
+
+Users can:
+
+* Create rules
+* View active rules
+* Delete rules
+* Configure keywords
+* Configure DM messages
+
+### Live Activity
+
+The dashboard displays:
+
+* Webhook events
+* Comment IDs
+* User IDs
+* Rule IDs
+* DM IDs
+* Retry attempts
+* Errors
+* Timestamps
+
+### Load Testing
+
+The application can start synthetic webhook tests through PseudoGram.
+
+Configurable parameters include:
+
+```text
+Number of events
+Duration
+Webhook URL
+```
+
+The dashboard can also retrieve the platform's ground truth for comparison.
+
+---
+
+## 🔌 API Endpoints
+
+### Create Rule
+
+```http
+POST /rules
+```
+
+Request:
+
+```json
+{
+  "keyword": "PRICE",
+  "dm_message": "Thanks for your interest!"
+}
+```
+
+Response:
+
+```json
+{
+  "rule_id": "rule_xxxxx",
+  "keyword": "PRICE",
+  "dm_message": "Thanks for your interest!"
+}
+```
+
+---
+
+### Get Statistics
+
+```http
+GET /stats
+```
+
+Example response:
+
+```json
+{
+  "sent": 25,
+  "failed": 1,
+  "queued": 4,
+  "duplicates_blocked": 8
+}
+```
+
+---
+
+### Receive Webhooks
+
+```http
+POST /webhook
+```
+
+Supported events:
+
+```text
+comment.created
+comment.deleted
+```
+
+Webhook requests must contain a valid:
+
+```text
+X-PseudoGram-Signature
+```
+
+header.
+
+---
+
+### Health Check
+
+```http
+GET /api/health
+```
+
+---
+
+### Get Rules
+
+```http
+GET /api/rules
+```
+
+---
+
+### Delete Rule
+
+```http
+DELETE /api/rules/:id
+```
+
+---
+
+### Get Activity
+
+```http
+GET /api/activity
+```
+
+---
+
+### Start Simulation
+
+```http
+POST /api/simulate/start
+```
 
 Example:
 
-MONGODB_URI=mongodb://localhost:27017/linkplease
+```json
+{
+  "webhook_url": "https://your-domain.com/webhook",
+  "count": 100,
+  "duration_seconds": 10
+}
+```
+
+---
+
+### Get Simulation Ground Truth
+
+```http
+GET /api/simulate/:runId/truth
+```
+
+---
+
+## ⚙️ Environment Variables
+
+Create a `.env` file inside the `backend` directory.
+
+```env
 PORT=8000
-API_KEY=your_api_key_here
 
-Make sure .env is included in .gitignore:
+MONGODB_URI=mongodb://localhost:27017/linkplease
 
-.env
-.env.*
-!.env.example
+PSEUDOGRAM_BASE_URL=https://pseudogram-api.onrender.com
 
-Security Note: If a real API key has previously been committed to the repository, revoke or rotate that key before making the repository public.
+PSEUDOGRAM_API_KEY=your_pseudogram_api_key
 
-🧹 Troubleshooting
-Frontend Dependency Problems
+WEBHOOK_SECRET=your_webhook_secret
 
-If the frontend has dependency problems, try reinstalling the dependencies:
+RATE_LIMIT_MAX_REQUESTS=10
 
-cd frontend
-rm -rf node_modules
-npm install
-npm run dev
-Backend Dependency Problems
+RATE_LIMIT_WINDOW_SECONDS=60
+```
+
+> **Important:** Never commit API keys, webhook secrets, database passwords, or other credentials to GitHub.
+
+---
+
+## 🚀 Installation
+
+### Prerequisites
+
+Make sure you have installed:
+
+* Node.js
+* npm
+* MongoDB
+* Git
+
+Check Node.js:
+
+```bash
+node --version
+```
+
+Check npm:
+
+```bash
+npm --version
+```
+
+Check MongoDB:
+
+```bash
+mongod --version
+```
+
+---
+
+## 📥 Clone the Repository
+
+```bash
+git clone https://github.com/YOUR_USERNAME/linkplease-project.git
+cd linkplease-project
+```
+
+---
+
+## 📦 Install Backend Dependencies
+
+```bash
 cd backend
-rm -rf node_modules
 npm install
+```
+
+---
+
+## 📦 Install Frontend Dependencies
+
+Open another terminal:
+
+```bash
+cd frontend
+npm install
+```
+
+---
+
+## 🖥️ Run the Frontend in Development
+
+From the `frontend` directory:
+
+```bash
+npm run dev
+```
+
+Vite will provide a local development URL, typically:
+
+```text
+http://localhost:5173
+```
+
+---
+
+## 🔧 Run the Backend
+
+From the `backend` directory:
+
+```bash
 npm start
-MongoDB Connection Error
+```
 
-Make sure MongoDB is running:
+The backend runs on:
 
-brew services list
+```text
+http://localhost:8000
+```
 
-Also verify that the application is using:
+---
 
-mongodb://localhost:27017/linkplease
-Port Already in Use
+## 🏭 Production Build
 
-Check whether port 5173 is already being used:
+Build the React frontend:
 
-lsof -i :5173
-
-Check whether port 8000 is already being used:
-
-lsof -i :8000
-
-You can stop the process using the port or change the application's configured port.
-
-🏗️ Production Build
-
-To create a production build of the React frontend:
-
+```bash
 cd frontend
 npm run build
+```
 
-The production files will normally be generated in:
+The generated frontend files should be placed in:
 
-frontend/dist/
+```text
+backend/public/
+```
 
-The Express backend can then be configured to serve the production frontend.
+The Express server is configured to serve the React application from this directory.
 
-📜 Useful Git Commands
-Check Repository Status
-git status
-Add Changes
-git add .
-Commit Changes
-git commit -m "Update project"
-Push Changes
-git push
-Pull Latest Changes
-git pull
-📌 Known Issues
+Then start the backend:
 
-See FAILURES.md for known issues and troubleshooting information.
+```bash
+cd backend
+npm start
+```
 
-📄 License
+---
 
-This project currently does not specify a license.
+## ⚡ Quick Start
 
-Add an appropriate license if you plan to distribute or open-source the project.
+The project also contains a `run.sh` script.
+
+Make it executable:
+
+```bash
+chmod +x run.sh
+```
+
+Then run:
+
+```bash
+./run.sh
+```
+
+The script:
+
+1. Configures environment variables.
+2. Checks whether MongoDB is running.
+3. Starts MongoDB if required.
+4. Starts the Node.js backend.
+5. Starts the background worker.
+
+For security, configure your own credentials through environment variables instead of storing credentials in scripts.
+
+---
+
+## 🧪 Testing
+
+The application includes a built-in load-testing interface.
+
+From the dashboard:
+
+1. Create an automation rule.
+2. Enter the number of events.
+3. Select the simulation duration.
+4. Enter the webhook URL.
+5. Click **Start Load Test**.
+6. Wait for the simulation to finish.
+7. Fetch the ground truth.
+8. Compare the platform results with LinkPlease statistics.
+
+The project has been exercised with high-volume webhook simulations, including duplicate and deletion events.
+
+---
+
+## 🔐 Reliability & Data Integrity
+
+LinkPlease uses several mechanisms to improve reliability.
+
+| Problem               | Solution                                                  |
+| --------------------- | --------------------------------------------------------- |
+| Duplicate webhook     | Unique `event_id`                                         |
+| Duplicate DM          | Unique `(userId, ruleId)` index                           |
+| Lost API response     | Idempotency key                                           |
+| Temporary API failure | Exponential backoff                                       |
+| API rate limit        | Rolling-window rate limiter                               |
+| Deleted comment       | `DeletedComment` collection                               |
+| Out-of-order events   | Deletion tracking                                         |
+| Delivery uncertainty  | Status reconciliation                                     |
+| MongoDB failure       | Return HTTP 500 instead of silently accepting the webhook |
+
+---
+
+## 🗄️ MongoDB Collections
+
+### `rules`
+
+Stores automation rules.
+
+```text
+rule_id
+keyword
+dmMessage
+createdAt
+```
+
+### `webhookevents`
+
+Stores processed webhook events and prevents duplicate processing.
+
+```text
+event_id
+eventType
+commentId
+postId
+text
+userId
+username
+sentAt
+receivedAt
+```
+
+### `webhookprocessinglogs`
+
+Stores the processing outcome of webhook events.
+
+Possible actions include:
+
+```text
+queued
+duplicate_blocked
+no_match
+deleted_before_send
+cancelled_before_send
+deleted_after_send
+```
+
+### `deletedcomments`
+
+Tracks deleted comments to handle out-of-order webhook delivery.
+
+### `dmjobs`
+
+Stores the complete lifecycle of each DM job.
+
+Possible statuses:
+
+```text
+queued
+sent_pending_verification
+delivered
+failed
+cancelled
+```
+
+---
+
+## 📈 Example Workflow
+
+Suppose a rule is configured:
+
+```text
+Keyword: DISCOUNT
+
+Message:
+Thanks! Here is your discount information.
+```
+
+A user comments:
+
+```text
+Is there any discount available?
+```
+
+The flow becomes:
+
+```text
+Instagram Comment
+       ↓
+PseudoGram Webhook
+       ↓
+Signature Verification
+       ↓
+Event Deduplication
+       ↓
+Keyword Matching
+       ↓
+Duplicate DM Check
+       ↓
+MongoDB DM Job
+       ↓
+Background Worker
+       ↓
+Rate Limiter
+       ↓
+PseudoGram DM API
+       ↓
+Delivery Verification
+       ↓
+Delivered
+```
+
+---
+
+## 🧠 Design Decisions
+
+### Why MongoDB?
+
+MongoDB provides persistent storage for:
+
+* Rules
+* Webhook events
+* DM jobs
+* Processing logs
+* Deleted comments
+
+It also supports unique indexes that are important for duplicate prevention.
+
+### Why a Background Worker?
+
+Sending DMs directly inside the webhook handler would make webhook processing slower and less reliable.
+
+Instead:
+
+```text
+Webhook → Database Queue → Worker → DM API
+```
+
+The webhook can acknowledge the event quickly while the worker handles sending, retries and rate limiting.
+
+### Why Idempotency Keys?
+
+Network failures can happen after the platform accepts a request but before LinkPlease receives the response.
+
+Without idempotency:
+
+```text
+Request accepted
+      ↓
+Response lost
+      ↓
+Retry
+      ↓
+Duplicate DM
+```
+
+With idempotency:
+
+```text
+Request accepted
+      ↓
+Response lost
+      ↓
+Retry with same key
+      ↓
+Platform deduplicates request
+```
+
+---
+
+## ⚠️ Known Limitations
+
+See [`FAILURES.md`](./FAILURES.md) for a detailed analysis of known edge cases.
+
+Important limitations include:
+
+* MongoDB being unavailable can prevent webhook processing.
+* The webhook endpoint must be publicly reachable by PseudoGram.
+* Platform-side idempotency storage is outside LinkPlease's control.
+* A DM already delivered cannot be retracted when its comment is subsequently deleted.
+* The current rate limiter is in-memory and intended for a single worker process.
+* Horizontal scaling would require a distributed rate limiter.
+
+---
+
+## 🔮 Future Improvements
+
+Potential improvements include:
+
+* Redis-backed distributed job queue
+* Redis-based distributed rate limiting
+* Multiple worker processes
+* Authentication for the dashboard
+* Role-based access control
+* WebSocket-based real-time updates
+* Docker containerization
+* Automated unit and integration tests
+* Centralized logging
+* Monitoring with Prometheus/Grafana
+* Production-grade secret management
+* Automated CI/CD pipeline
+* Persistent simulation history
+
+---
+
+## 📌 Project Highlights
+
+This project demonstrates practical implementation of:
+
+* REST APIs
+* Webhooks
+* HMAC authentication
+* Event-driven architecture
+* MongoDB data modeling
+* Database indexes
+* Atomic duplicate prevention
+* Background workers
+* Job queues
+* Rate limiting
+* Exponential backoff
+* Idempotency
+* Failure handling
+* React dashboards
+* Load testing
+* API integration
+* Production-oriented system design
+
+---
+
+## 📄 Failure Analysis
+
+A detailed discussion of failure scenarios and system limitations is available in:
+
+```text
+FAILURES.md
+```
+
+It covers:
+
+* MongoDB failures
+* Unreachable webhook deployments
+* Webhook secret rotation
+* Idempotency-store eviction
+* Deleted comments
+* Rate limiter limitations
+* Counting semantics
+
+---
+
+## 👨‍💻 Author
+
+**Ravi Kiran Badipati**
+
+Built as a full-stack automation and reliability-focused project using React, Node.js, Express, MongoDB and the PseudoGram API.
+
+---
+
+## ⭐ If You Like This Project
+
+If this project helped you understand webhook-driven automation, job queues, idempotency, or reliable API integrations, consider giving the repository a ⭐ on GitHub.
