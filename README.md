@@ -1003,6 +1003,3 @@ Built as a full-stack automation and reliability-focused project using React, No
 
 ---
 
-## ⭐ If You Like This Project
-
-If this project helped you understand webhook-driven automation, job queues, idempotency, or reliable API integrations, consider giving the repository a ⭐ on GitHub.
